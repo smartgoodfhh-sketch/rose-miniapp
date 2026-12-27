@@ -1,183 +1,169 @@
 <!DOCTYPE html>
 <html lang="ru">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>Для тебя</title>
-  <!-- Подключаем скрипт Telegram Web App -->
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>для тебя!</title>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
-    body {
-      height: 100vh;
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: #070406;
+      overflow: hidden;
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      background: radial-gradient(circle at center, #2b0f1e 0%, #0f040a 100%);
-      overflow: hidden;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      color: #ffe4e8;
     }
-
-    .scene {
-      position: relative;
-      width: 260px;
-      height: 360px;
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      animation: float 4s ease-in-out infinite;
-    }
-
-    /* Анимация левитации всей розы */
-    @keyframes float {
-      0%, 100% { transform: translateY(0px); }
-      50% { transform: translateY(-12px); }
-    }
-
-    /* Свечение за розой */
-    .glow {
-      position: absolute;
-      width: 200px;
-      height: 200px;
-      top: 20px;
-      background: radial-gradient(circle, rgba(255, 51, 102, 0.35) 0%, transparent 70%);
-      border-radius: 50%;
-      animation: pulse 3s ease-in-out infinite;
-    }
-
-    @keyframes pulse {
-      0%, 100% { transform: scale(1); opacity: 0.7; }
-      50% { transform: scale(1.2); opacity: 1; }
-    }
-
-    /* Анимация распускания бутона */
-    .petal {
-      transform-origin: 100px 120px;
-      animation: bloom 2.5s cubic-bezier(0.25, 0.8, 0.25, 1) forwards;
-    }
-    .petal-left-1 { animation-name: open-left-1; }
-    .petal-right-1 { animation-name: open-right-1; }
-    .petal-left-2 { animation-name: open-left-2; }
-    .petal-right-2 { animation-name: open-right-2; }
-
-    @keyframes open-left-1 {
-      from { transform: rotate(20deg) scale(0.4); opacity: 0; }
-      to { transform: rotate(0deg) scale(1); opacity: 1; }
-    }
-    @keyframes open-right-1 {
-      from { transform: rotate(-20deg) scale(0.4); opacity: 0; }
-      to { transform: rotate(0deg) scale(1); opacity: 1; }
-    }
-    @keyframes open-left-2 {
-      from { transform: rotate(35deg) scale(0.3); opacity: 0; }
-      to { transform: rotate(0deg) scale(1); opacity: 1; }
-    }
-    @keyframes open-right-2 {
-      from { transform: rotate(-35deg) scale(0.3); opacity: 0; }
-      to { transform: rotate(0deg) scale(1); opacity: 1; }
-    }
-
-    .text {
-      margin-top: 20px;
-      font-size: 20px;
-      letter-spacing: 1px;
-      opacity: 0;
-      animation: fadeIn 2s ease 1.5s forwards;
-      text-shadow: 0 2px 10px rgba(255, 51, 102, 0.6);
-    }
-
-    @keyframes fadeIn {
-      to { opacity: 1; }
-    }
-
-    /* Падающие частицы / лепестки */
-    .falling-petal {
-      position: absolute;
-      background: linear-gradient(135deg, #ff4d79, #b3002d);
-      border-radius: 150% 0 150% 0;
-      opacity: 0.7;
+    .topbar {
+      position: fixed;
+      top: 14px;
+      color: rgba(255, 235, 240, 0.85);
+      font-size: 15px;
+      letter-spacing: 0.4px;
+      z-index: 2;
       pointer-events: none;
-      animation: fall linear infinite;
     }
-
-    @keyframes fall {
-      0% { transform: translateY(-10vh) rotate(0deg) translateX(0); opacity: 0; }
-      15% { opacity: 0.8; }
-      100% { transform: translateY(105vh) rotate(360deg) translateX(60px); opacity: 0; }
+    canvas {
+      width: 100vw;
+      height: 100vh;
+      display: block;
     }
   </style>
 </head>
 <body>
-
-  <div class="scene">
-    <div class="glow"></div>
-    <svg viewBox="0 0 200 320" width="240" height="360">
-      <defs>
-        <linearGradient id="redPetal" x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stop-color="#ff3366"/>
-          <stop offset="100%" stop-color="#800020"/>
-        </linearGradient>
-        <linearGradient id="darkPetal" x1="0%" y1="0%" x2="0%" y2="100%">
-          <stop offset="0%" stop-color="#cc0033"/>
-          <stop offset="100%" stop-color="#4d0013"/>
-        </linearGradient>
-        <linearGradient id="stemGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-          <stop offset="0%" stop-color="#1b4d2e"/>
-          <stop offset="100%" stop-color="#2e8b57"/>
-        </linearGradient>
-      </defs>
-
-      <!-- Стебель -->
-      <path d="M100 130 Q95 210 102 300" stroke="url(#stemGrad)" stroke-width="6" fill="none" stroke-linecap="round"/>
-      
-      <!-- Листья -->
-      <path d="M98 200 Q60 190 50 170 Q80 170 98 200 Z" fill="#2e8b57"/>
-      <path d="M100 225 Q140 215 150 190 Q120 195 100 225 Z" fill="#1e6b3f"/>
-
-      <!-- Чашелистики -->
-      <path d="M100 135 Q75 130 65 110 Q85 115 100 125 Z" fill="#2e8b57"/>
-      <path d="M100 135 Q125 130 135 110 Q115 115 100 125 Z" fill="#2e8b57"/>
-
-      <!-- Внешние лепестки -->
-      <path class="petal petal-left-2" d="M100 125 C50 125 35 70 65 45 C80 35 95 60 100 90 Z" fill="url(#darkPetal)"/>
-      <path class="petal petal-right-2" d="M100 125 C150 125 165 70 135 45 C120 35 105 60 100 90 Z" fill="url(#darkPetal)"/>
-
-      <!-- Средние лепестки -->
-      <path class="petal petal-left-1" d="M100 125 C60 120 55 60 80 40 C95 30 100 55 100 95 Z" fill="url(#redPetal)"/>
-      <path class="petal petal-right-1" d="M100 125 C140 120 145 60 120 40 C105 30 100 55 100 95 Z" fill="url(#redPetal)"/>
-
-      <!-- Центральный бутон -->
-      <path d="M100 125 C75 125 75 65 100 40 C125 65 125 125 100 125 Z" fill="#e60039"/>
-      <path d="M100 115 C85 110 85 75 100 55 C115 75 115 110 100 115 Z" fill="#ff3366"/>
-      <path d="M90 70 Q100 85 110 70" stroke="#990026" stroke-width="2" fill="none" stroke-linecap="round"/>
-    </svg>
-  </div>
-
-  <div class="text">Роза для тебя 🌹</div>
+  <div class="topbar">для тебя!</div>
+  <canvas id="rose"></canvas>
 
   <script>
-    // Сообщаем Telegram, что приложение готово и раскрываем его на весь экран
-    const tg = window.Telegram.WebApp;
-    tg.ready();
-    tg.expand();
-
-    // Создаём падающие лепестки
-    function createPetal() {
-      const petal = document.createElement('div');
-      petal.classList.add('falling-petal');
-      const size = Math.random() * 12 + 8;
-      petal.style.width = `${size}px`;
-      petal.style.height = `${size}px`;
-      petal.style.left = `${Math.random() * 100}vw`;
-      petal.style.animationDuration = `${Math.random() * 4 + 4}s`;
-      document.body.appendChild(petal);
-
-      setTimeout(() => petal.remove(), 8000);
+    const tg = window.Telegram && window.Telegram.WebApp;
+    if (tg) {
+      tg.ready();
+      tg.expand();
+      if (tg.setHeaderColor) tg.setHeaderColor('#070406');
+      if (tg.setBackgroundColor) tg.setBackgroundColor('#070406');
     }
 
-    setInterval(createPetal, 450);
+    const canvas = document.getElementById('rose');
+    const ctx = canvas.getContext('2d');
+
+    let w = 0, h = 0, dpr = 1;
+    function resize() {
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      w = window.innerWidth;
+      h = window.innerHeight;
+      canvas.width = Math.floor(w * dpr);
+      canvas.height = Math.floor(h * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    resize();
+    window.addEventListener('resize', resize);
+
+    // Параметрическая 3D-поверхность розы (примерно как на видео)
+    function rosePoint(u, v, bloom) {
+      const petals = 5.4;
+      const angle = petals * u;
+      const x0 = 1 - 0.5 * Math.pow((5 / 4) * Math.pow(1 - ((angle % (Math.PI * 2)) / Math.PI), 2) - 0.25, 2);
+      const r = (1.15 * Math.exp(v * 0.45) - 0.15) * (0.45 + 0.55 * bloom);
+      const y = Math.pow(r, 2) * Math.sin(v) * 0.55;
+      const rn = r * x0 * Math.cos(v);
+
+      const px = rn * Math.sin(u);
+      const py = -y * (0.55 + 0.45 * bloom);
+      const pz = rn * Math.cos(u);
+      return [px, py, pz];
+    }
+
+    function rotY(p, a) {
+      const c = Math.cos(a), s = Math.sin(a);
+      return [p[0] * c + p[2] * s, p[1], -p[0] * s + p[2] * c];
+    }
+
+    function rotX(p, a) {
+      const c = Math.cos(a), s = Math.sin(a);
+      return [p[0], p[1] * c - p[2] * s, p[1] * s + p[2] * c];
+    }
+
+    const start = performance.now();
+
+    function frame(now) {
+      const t = (now - start) / 1000;
+      const bloom = Math.min(1, Math.pow(t / 3.2, 1.35));
+      const yaw = 0.55 + Math.sin(t * 0.45) * 0.35 + t * 0.12;
+      const pitch = -0.58 + Math.cos(t * 0.35) * 0.08;
+
+      ctx.fillStyle = 'rgba(7, 4, 6, 0.45)';
+      ctx.fillRect(0, 0, w, h);
+
+      // Лёгкое свечение в центре
+      const rad = Math.min(w, h) * 0.42;
+      const grad = ctx.createRadialGradient(w * 0.5, h * 0.52, 10, w * 0.5, h * 0.52, rad);
+      grad.addColorStop(0, `rgba(220, 35, 70, ${0.18 * bloom})`);
+      grad.addColorStop(1, 'rgba(7, 4, 6, 0)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, w, h);
+
+      const step = Math.max(7, Math.floor(Math.min(w, h) / 56));
+      const cols = Math.ceil(w / step);
+      const rows = Math.ceil(h / step);
+      const zbuf = new Float32Array(cols * rows);
+      zbuf.fill(-1e9);
+
+      const scale = Math.min(w, h) * 0.24 * (0.75 + 0.25 * bloom);
+      const cx = w * 0.5;
+      const cy = h * 0.54;
+
+      const uSteps = 76;
+      const vSteps = 26;
+      const points = [];
+
+      for (let iv = 0; iv <= vSteps; iv++) {
+        const v = (iv / vSteps) * Math.PI * 0.52;
+        for (let iu = 0; iu <= uSteps; iu++) {
+          const u = (iu / uSteps) * Math.PI * 2 * 3;
+          let p = rosePoint(u, v, bloom);
+          p = rotY(p, yaw);
+          p = rotX(p, pitch);
+
+          const depth = p[2] + 3.2;
+          const persp = 2.6 / Math.max(0.8, depth);
+          const sx = cx + p[0] * scale * persp;
+          const sy = cy + p[1] * scale * persp;
+
+          const col = Math.floor(sx / step);
+          const row = Math.floor(sy / step);
+          if (col >= 0 && col < cols && row >= 0 && row < rows) {
+            const idx = row * cols + col;
+            if (p[2] > zbuf[idx]) {
+              zbuf[idx] = p[2];
+              const light = Math.max(0.15, Math.min(1, 0.55 + p[2] * 0.35 - p[1] * 0.2));
+              points.push({ x: col * step + step * 0.5, y: row * step + step * 0.5, z: p[2], light });
+            }
+          }
+        }
+      }
+
+      // Рисуем точки с эффектом матрицы/свечения
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      for (let i = 0; i < points.length; i++) {
+        const pt = points[i];
+        const rDot = Math.max(1.2, (step * 0.44) * (0.55 + 0.45 * pt.light));
+        const alpha = Math.min(0.95, 0.22 + pt.light * 0.72) * Math.min(1, t * 0.9);
+        ctx.fillStyle = `rgba(${Math.round(170 + 85 * pt.light)}, ${Math.round(18 + 38 * pt.light)}, ${Math.round(35 + 45 * pt.light)}, ${alpha})`;
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, rDot, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+
+      requestAnimationFrame(frame);
+    }
+
+    requestAnimationFrame(frame);
   </script>
 </body>
 </html>
