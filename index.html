@@ -4,7 +4,6 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>для тебя!</title>
-  <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     html, body {
@@ -12,19 +11,15 @@
       height: 100%;
       background: #070406;
       overflow: hidden;
-      display: flex;
-      align-items: center;
-      justify-content: center;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     }
     .topbar {
       position: fixed;
-      top: 14px;
+      top: 16px;
       width: 100%;
       text-align: center;
-      color: rgba(255, 232, 238, 0.88);
-      font-size: 16px;
-      letter-spacing: 0.4px;
+      color: #ffe8ee;
+      font-size: 17px;
       z-index: 3;
       pointer-events: none;
     }
@@ -34,192 +29,114 @@
       width: 100%;
       height: 100%;
       display: block;
-      image-rendering: pixelated;
+    }
+    #dbg {
+      position: fixed;
+      bottom: 12px;
+      left: 12px;
+      right: 12px;
+      color: #ff8fa3;
+      font-size: 12px;
+      text-align: center;
+      z-index: 5;
+      word-break: break-word;
     }
   </style>
 </head>
 <body>
   <div class="topbar">для тебя!</div>
-  <canvas id="rose"></canvas>
+  <canvas id="c"></canvas>
+  <div id="dbg"></div>
 
   <script>
-    try {
-      const tg = window.Telegram && window.Telegram.WebApp;
-      if (tg) {
-        tg.ready();
-        tg.expand();
-        if (tg.setHeaderColor) tg.setHeaderColor('#070406');
-        if (tg.setBackgroundColor) tg.setBackgroundColor('#070406');
-      }
-    } catch (_) {}
+    const dbg = document.getElementById('dbg');
+    window.onerror = (msg, src, line) => {
+      dbg.textContent = 'ERR ' + line + ': ' + msg;
+    };
 
-    const canvas = document.getElementById('rose');
+    try {
+      if (window.Telegram && window.Telegram.WebApp) {
+        window.Telegram.WebApp.ready();
+        window.Telegram.WebApp.expand();
+      }
+    } catch (e) {}
+
+    const canvas = document.getElementById('c');
     const ctx = canvas.getContext('2d');
 
-    // Внутреннее низкое разрешение для честного dot-matrix / пиксельного вида как на видео
-    const COLS = 136;
-    const ROWS = 176;
-    const off = document.createElement('canvas');
-    off.width = COLS;
-    off.height = ROWS;
-    const octx = off.getContext('2d');
-
-    let w = 0, h = 0, dpr = 1;
+    let w = 360, h = 640;
     function resize() {
-      dpr = Math.min(window.devicePixelRatio || 1, 2);
-      w = window.innerWidth || 360;
-      h = window.innerHeight || 640;
-      canvas.width = Math.max(1, Math.floor(w * dpr));
-      canvas.height = Math.max(1, Math.floor(h * dpr));
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      w = window.innerWidth || document.documentElement.clientWidth || 360;
+      h = window.innerHeight || document.documentElement.clientHeight || 640;
+      canvas.width = Math.floor(w * dpr);
+      canvas.height = Math.floor(h * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     }
     resize();
     window.addEventListener('resize', resize);
 
-    // Слои лепестков (как LAYERS в видео: [кол-во лепестков, радиус/размер])
-    const LAYERS = [
-      [3, 0.24],
-      [4, 0.40],
-      [5, 0.56],
-      [6, 0.72],
-      [7, 0.88],
-      [8, 1.04]
-    ];
-
-    function easeOutCubic(x) {
-      return 1 - Math.pow(1 - x, 3);
+    // Облако точек спиральной розы (вид сверху/под углом)
+    const pts = [];
+    const N = 3200;
+    const golden = Math.PI * (3 - Math.sqrt(5));
+    for (let i = 0; i < N; i++) {
+      const frac = i / N;
+      const r = Math.sqrt(frac);
+      const theta = i * golden * 2.4;
+      const petals = 5;
+      const wave = Math.cos(theta * petals + r * 7.5) * 0.14 * r;
+      const rad = r + wave;
+      const x = Math.cos(theta) * rad;
+      const y = Math.sin(theta) * rad;
+      const z = Math.sin(r * Math.PI) * 0.25 + Math.cos(theta * petals) * 0.08 * r;
+      pts.push({ x, y, z, r, theta });
     }
 
-    function clamp01(x) {
-      return x < 0 ? 0 : x > 1 ? 1 : x;
-    }
+    const t0 = Date.now();
+    function loop() {
+      const t = (Date.now() - t0) / 1000;
+      const bloom = Math.min(1, t / 2.5);
 
-    function curl(layerIdx, bloom) {
-      return (0.28 + layerIdx * 0.11) * (0.35 + 0.65 * bloom);
-    }
+      ctx.fillStyle = '#070406';
+      ctx.fillRect(0, 0, w, h);
 
-    function shade(nx, ny, nz) {
-      // Направленный свет сверху-слева + rim-подсветка по краям
-      const lx = -0.45, ly = -0.70, lz = 0.55;
-      const len = Math.hypot(lx, ly, lz);
-      const dot = Math.max(0, (nx * lx + ny * ly + nz * lz) / len);
-      const rim = Math.pow(clamp01(1 - Math.abs(nz)), 2.2);
-      return clamp01(0.12 + 0.78 * dot + 0.32 * rim);
-    }
+      const cx = w * 0.5;
+      const cy = h * 0.52;
+      const scale = Math.min(w, h) * 0.42 * (0.35 + 0.65 * bloom);
 
-    const t0 = performance.now();
-    const zbuf = new Float32Array(COLS * ROWS);
-    const lbuf = new Float32Array(COLS * ROWS);
-    const cbuf = new Uint8Array(COLS * ROWS); // 0 = пусто, 1 = лепесток, 2 = сердцевина
+      const rot = t * 0.35;
+      const cosR = Math.cos(rot);
+      const sinR = Math.sin(rot);
 
-    function render(now) {
-      const t = (now - t0) / 1000;
-      const bloom = easeOutCubic(clamp01((t - 0.35) / 3.4));
-      const reveal = easeOutCubic(clamp01(t / 2.6));
+      const projected = [];
+      for (let i = 0; i < pts.length; i++) {
+        const p = pts[i];
+        if (p.r > bloom + 0.15) continue;
 
-      zbuf.fill(-1e9);
-      lbuf.fill(0);
-      cbuf.fill(0);
+        const rx = p.x * cosR - p.y * sinR;
+        const ry = (p.x * sinR + p.y * cosR) * 0.72; // наклон как в 3D
+        const sx = cx + rx * scale;
+        const sy = cy + ry * scale - p.z * scale * 0.45;
 
-      const yaw = Math.sin(t * 0.45) * 0.22;
-      const cosY = Math.cos(yaw), sinY = Math.sin(yaw);
-
-      const cx = COLS * 0.5;
-      const cy = ROWS * 0.52;
-      const baseScale = Math.min(COLS * 0.43, ROWS * 0.34);
-
-      for (let k = 0; k < LAYERS.length; k++) {
-        const [petals, baseR] = LAYERS[k];
-        const layerDelay = k * 0.11;
-        const localBloom = easeOutCubic(clamp01((bloom * 1.35 - layerDelay) / 0.85));
-        if (localBloom <= 0.01) continue;
-
-        const tilt = 0.35 + k * 0.085 * localBloom;
-        const cAmt = curl(k, localBloom);
-
-        for (let p = 0; p < petals; p++) {
-          const baseAngle = (p / petals) * Math.PI * 2 + k * 0.62 + t * 0.08;
-
-          const uSteps = 22;
-          const vSteps = 14;
-
-          for (let iv = 0; iv <= vSteps; iv++) {
-            const v = iv / vSteps; // 0 = центр, 1 = край лепестка
-            const widthEnv = Math.sin(v * Math.PI * 0.88 + 0.12);
-            const r = baseR * (0.14 + 0.86 * v) * (0.45 + 0.55 * localBloom);
-
-            // Загиб края лепестка наружу/вверх
-            const cupZ = Math.pow(v, 1.7) * 0.42 * localBloom - Math.pow(Math.max(0, v - 0.6) / 0.4, 2) * 0.22 * cAmt;
-
-            for (let iu = 0; iu <= uSteps; iu++) {
-              const u = (iu / uSteps) * 2 - 1; // -1..1
-              const swirl = u * 0.58 * (0.4 + 0.6 * v) + v * cAmt * 0.75;
-              const ang = baseAngle + swirl;
-
-              const lx = Math.cos(ang) * r * (0.55 + 0.45 * widthEnv);
-              const ly = Math.sin(ang) * r * (0.55 + 0.45 * widthEnv);
-              const arch = (1 - u * u) * 0.14 * Math.sin(v * Math.PI);
-              const lz = cupZ + arch;
-
-              // Лёгкий наклон бутона как на видео
-              const xRot = lx * cosY + lz * sinY;
-              const zRot = -lx * sinY + lz * cosY;
-              const yTilt = ly * Math.cos(tilt) - zRot * Math.sin(tilt);
-              const zTilt = ly * Math.sin(tilt) + zRot * Math.cos(tilt);
-
-              const depth = zTilt + 2.6;
-              if (depth <= 0.4) continue;
-              const persp = 2.4 / depth;
-
-              const sx = Math.round(cx + xRot * baseScale * persp);
-              const sy = Math.round(cy + yTilt * baseScale * persp);
-
-              if (sx < 0 || sx >= COLS || sy < 0 || sy >= ROWS) continue;
-              const idx = sy * COLS + sx;
-
-              // Нормаль для освещения
-              const nx = Math.cos(ang) * 0.55 + u * 0.35;
-              const ny = Math.sin(ang) * 0.55 - v * 0.25;
-              const nz = Math.max(0.15, 1 - v * 0.65);
-              const nLen = Math.hypot(nx, ny, nz);
-              let light = shade(nx / nLen, ny / nLen, nz / nLen);
-
-              // Тёмные прожилки между лепестками и тёплое свечение в центре
-              const crease = 1 - Math.pow(Math.abs(u), 5) * 0.32;
-              light *= crease;
-
-              if (zTilt > zbuf[idx]) {
-                zbuf[idx] = zTilt;
-                lbuf[idx] = light;
-                const distCenter = Math.hypot(lx, ly);
-                cbuf[idx] = (distCenter < 0.22 && v < 0.55) ? 2 : 1;
-              }
-            }
-          }
-        }
+        projected.push({ sx, sy, z: p.z + ry * 0.3, r: p.r });
       }
 
-      // Рисуем в offscreen-буфер с сеткой точек (halftone / matrix)
-      const img = octx.createImageData(COLS, ROWS);
-      const d = img.data;
+      projected.sort((a, b) => a.z - b.z);
 
-      for (let y = 0; y < ROWS; y++) {
-        for (let x = 0; x < COLS; x++) {
-          const i = y * COLS + x;
-          const kind = cbuf[i];
-          const pIdx = i * 4;
-          if (!kind) {
-            d[pIdx + 3] = 0;
-            continue;
-          }
+      for (let i = 0; i < projected.length; i++) {
+        const q = projected[i];
+        const shade = Math.max(0.25, Math.min(1, 0.5 + q.z));
+        const red = Math.round(140 + 115 * shade);
+        const green = Math.round(15 + 95 * (1 - q.r) * shade);
+        const blue = Math.round(35 + 55 * shade);
+        ctx.fillStyle = 'rgb(' + red + ',' + green + ',' + blue + ')';
+        ctx.fillRect(q.sx - 1.5, q.sy - 1.5, 3, 3);
+      }
 
-          const L = lbuf[i];
-          // Лёгкая точечная модуляция (как на видео)
-          const dotMask = ((x + y) % 2 === 0 ? 1.0 : 0.72) * (x % 3 === 0 ? 0.85 : 1.0);
-          const v = clamp01(L * dotMask * reveal);
-
-          if (kind === 2) {
-            // Золотисто-розовая сердцевина
-            d[pIdx]     = Math.min(255, Math.round(255 * (0.55 + 0.45 * v)));
-            d[pIdx + 1] = Math.min(255, Math.round(175 * v));
-            d[pIdx + 2] = Math.min(2
+      requestAnimationFrame(loop);
+    }
+    loop();
+  </script>
+</body>
+</html>
