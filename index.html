@@ -12,23 +12,19 @@
       height: 100%;
       background: #070406;
       overflow: hidden;
-      display: flex;
-      align-items: center;
-      justify-content: center;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     }
     .topbar {
       position: fixed;
-      top: 24px;
+      top: 20px;
       width: 100%;
       text-align: center;
-      color: rgba(255, 222, 230, 0.9);
-      font-size: 19px;
-      font-weight: 400;
-      letter-spacing: 1px;
-      z-index: 10;
+      color: rgba(255, 226, 233, 0.92);
+      font-size: 18px;
+      letter-spacing: 0.6px;
+      z-index: 5;
       pointer-events: none;
-      text-shadow: 0 0 10px rgba(255, 45, 95, 0.5);
+      text-shadow: 0 0 12px rgba(235, 35, 75, 0.45);
     }
     canvas {
       position: fixed;
@@ -41,7 +37,7 @@
 </head>
 <body>
   <div class="topbar">для тебя!</div>
-  <canvas id="roseCanvas"></canvas>
+  <canvas id="rose"></canvas>
 
   <script>
     try {
@@ -54,174 +50,113 @@
       }
     } catch (_) {}
 
-    const canvas = document.getElementById('roseCanvas');
-    const ctx = canvas.getContext('2d');
+    const canvas = document.getElementById('rose');
+    const ctx = canvas.getContext('2d', { alpha: false });
 
-    let w = 0, h = 0, dpr = 1;
+    let w = 360, h = 640, dpr = 1;
     function resize() {
-      dpr = Math.min(window.devicePixelRatio || 1, 2);
-      w = window.innerWidth;
-      h = window.innerHeight;
-      canvas.width = Math.floor(w * dpr);
-      canvas.height = Math.floor(h * dpr);
+      dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+      w = window.innerWidth || 360;
+      h = window.innerHeight || 640;
+      canvas.width = Math.max(1, Math.floor(w * dpr));
+      canvas.height = Math.max(1, Math.floor(h * dpr));
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     }
     resize();
     window.addEventListener('resize', resize);
 
-    // Точная генерация лепестков розы с картинки: от плотного бутона до раскрытых внешних слоев
-    const particles = [];
-    const goldenAngle = Math.PI * (3 - Math.sqrt(5));
+    // Компактный предрасчёт (без тяжёлых циклов и сортировок в кадре)
+    const dots = [];
+    const golden = Math.PI * (3 - Math.sqrt(5));
+    const total = 1550;
 
-    // Параметры слоев лепестков (кол-во, радиус, глубина, закрученность, волнистость)
-    const layers = [
-      { n: 12, rMin: 0.02, rMax: 0.18, zOffset: -0.15, spread: 0.40, curl: 1.50, wave: 0.05, density: 150 }, // Центр/бутон
-      { n: 16, rMin: 0.15, rMax: 0.35, zOffset: -0.10, spread: 0.70, curl: 1.10, wave: 0.10, density: 250 },
-      { n: 18, rMin: 0.30, rMax: 0.55, zOffset: -0.04, spread: 0.95, curl: 0.75, wave: 0.15, density: 350 },
-      { n: 20, rMin: 0.50, rMax: 0.75, zOffset: 0.04,  spread: 1.15, curl: 0.45, wave: 0.18, density: 450 },
-      { n: 22, rMin: 0.70, rMax: 0.95, zOffset: 0.12,  spread: 1.35, curl: 0.15, wave: 0.22, density: 550 },
-      { n: 24, rMin: 0.85, rMax: 1.15, zOffset: 0.20,  spread: 1.55, curl: -0.15, wave: 0.25, density: 650 } // Внешние лепестки
-    ];
+    for (let i = 0; i < total; i++) {
+      const t = i / total;
+      const r = Math.sqrt(t);
+      const angle = i * golden * 1.45;
+      const petals = 5;
+      const wave = 1 + 0.16 * Math.cos(angle * petals + r * 5.2);
+      const rad = r * wave;
 
-    layers.forEach((layer, layerIdx) => {
-      const pCount = layer.density;
-      for (let i = 0; i < pCount; i++) {
-        const t = i / pCount;
-        const theta = i * goldenAngle * 1.8 + layerIdx * 0.75;
-        const rNorm = Math.pow(t, 0.75);
-        const r = layer.rMin + (layer.rMax - layer.rMin) * rNorm;
+      const x = Math.cos(angle) * rad;
+      const y = Math.sin(angle) * rad * 0.88;
+      const z = Math.sin(r * Math.PI * 0.85) * 0.25 + 0.08 * Math.cos(angle * petals) * r;
+      const light = Math.max(0.25, Math.min(1, 0.55 + z * 1.1 - r * 0.18));
 
-        // Волнистые складки лепестков розы
-        const waveAngle = theta * 4.5 + layerIdx * 0.9;
-        const wave = Math.sin(waveAngle) * layer.wave * (0.3 + 0.7 * rNorm);
-        const rad = r * (1 + wave);
+      const red = Math.round(160 + 95 * light);
+      const green = Math.round((r < 0.26 ? 78 : 16) * light);
+      const blue = Math.round(32 + 48 * light);
 
-        const x = Math.cos(theta) * rad;
-        const y = Math.sin(theta) * rad;
-
-        // Изгиб лепестка в чашу
-        const cup = Math.pow(rNorm, 1.4) * 0.32 - Math.cos(waveAngle) * 0.06;
-        const z = layer.zOffset + cup + Math.sin(theta * 2) * 0.04;
-
-        // Сила освещения (нормаль вверх и к свету)
-        const light = Math.max(0.2, Math.min(1.0, 0.45 + (z * 0.5) + (Math.sin(theta * 3) * 0.15) - (rNorm * 0.15)));
-
-        particles.push({
-          x, y, z,
-          rNorm,
-          layerIdx,
-          light,
-          delay: layerIdx * 0.12 + rNorm * 0.15
-        });
-      }
-    });
-
-    // Маленький стебелек внизу
-    for (let i = 0; i < 90; i++) {
-      const t = i / 90;
-      const y = 1.05 + t * 0.18;
-      const x = -0.15 + Math.sin(t * 2) * 0.03 + (Math.random() - 0.5) * 0.015;
-      const z = 0.15 + (Math.random() - 0.5) * 0.015;
-      particles.push({ x, y, z, isStem: true, delay: 0.7 + t * 0.1, light: 0.5 });
+      dots.push({
+        x, y, z,
+        delay: r * 1.35,
+        size: r < 0.25 ? 2.1 : 1.75,
+        color: `rgb(${red},${green},${blue})`
+      });
     }
 
-    const start = performance.now();
+    // Небольшой стебель снизу
+    for (let i = 0; i < 48; i++) {
+      const p = i / 48;
+      dots.push({
+        x: -0.14 + Math.sin(p * 2.2) * 0.03,
+        y: 0.92 + p * 0.26,
+        z: -0.05,
+        delay: 0.9 + p * 0.4,
+        size: 1.9,
+        color: 'rgb(52,126,64)'
+      });
+    }
+
+    const t0 = performance.now();
+    let lastFrame = 0;
 
     function render(now) {
-      const elapsed = (now - start) / 1000;
-      const bloom = Math.min(1, Math.pow(elapsed / 2.6, 1.3));
+      // Ограничиваем до ~30-45 FPS, чтобы не греть телефон
+      if (now - lastFrame < 22) {
+        requestAnimationFrame(render);
+        return;
+      }
+      lastFrame = now;
+
+      const elapsed = (now - t0) / 1000;
+      const bloom = Math.min(1, elapsed / 2.2);
 
       ctx.fillStyle = '#070406';
       ctx.fillRect(0, 0, w, h);
 
       const cx = w * 0.5;
-      const cy = h * 0.51;
-      const baseScale = Math.min(w, h) * 0.39 * (0.65 + 0.35 * bloom);
+      const cy = h * 0.52;
+      const scale = Math.min(w, h) * 0.37;
 
-      // Рассеянное объемное свечение вокруг бутона
-      const glowRad = baseScale * 1.35;
-      const grad = ctx.createRadialGradient(cx, cy, 10, cx, cy, glowRad);
-      grad.addColorStop(0, `rgba(235, 30, 65, ${0.25 * bloom})`);
-      grad.addColorStop(0.35, `rgba(180, 20, 45, ${0.12 * bloom})`);
+      const glowR = scale * 1.25;
+      const grad = ctx.createRadialGradient(cx, cy, 8, cx, cy, glowR);
+      grad.addColorStop(0, `rgba(220, 30, 68, ${0.22 * bloom})`);
       grad.addColorStop(1, 'rgba(7, 4, 6, 0)');
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, w, h);
 
-      // Плавное медленное вращение для 3D объема
-      const yaw = Math.sin(elapsed * 0.25) * 0.12;
-      const pitch = -0.32 + Math.cos(elapsed * 0.2) * 0.05;
-      const cosY = Math.cos(yaw), sinY = Math.sin(yaw);
-      const cosX = Math.cos(pitch), sinX = Math.sin(pitch);
+      const sway = Math.sin(elapsed * 0.6) * 0.06;
+      const cosA = Math.cos(sway);
+      const sinA = Math.sin(sway);
 
-      const projected = [];
+      for (let i = 0; i < dots.length; i++) {
+        const d = dots[i];
+        const k = Math.max(0, Math.min(1, (elapsed - d.delay) / 0.75));
+        if (k <= 0) continue;
 
-      for (let i = 0; i < particles.length; i++) {
-        const pt = particles[i];
-        const progress = Math.max(0, Math.min(1, (elapsed - pt.delay) / 1.1));
-        if (progress <= 0) continue;
+        const ease = 1 - Math.pow(1 - k, 2);
+        const rx = d.x * cosA - d.y * sinA;
+        const ry = d.x * sinA + d.y * cosA;
 
-        const ease = 1 - Math.pow(1 - progress, 3);
-        const spread = pt.isStem ? 1 : (0.2 + 0.8 * ease);
+        const sx = cx + rx * scale * (0.75 + 0.25 * ease);
+        const sy = cy + (ry - d.z * 0.35) * scale * (0.75 + 0.25 * ease);
 
-        let x = pt.x * spread;
-        let y = pt.y * spread;
-        let z = pt.z * spread;
-
-        // Повороты
-        const x1 = x * cosY + z * sinY;
-        const z1 = -x * sinY + z * cosY;
-
-        const y2 = y * cosX - z1 * sinX;
-        const z2 = y * sinX + z1 * cosX;
-
-        const fov = 3.2;
-        const depth = z2 + fov;
-        const k = fov / depth;
-
-        const sx = cx + x1 * baseScale * k;
-        const sy = cy + y2 * baseScale * k;
-
-        projected.push({
-          sx, sy,
-          z: z2,
-          light: pt.light,
-          layerIdx: pt.layerIdx,
-          isStem: pt.isStem,
-          alpha: ease
-        });
+        ctx.globalAlpha = ease * 0.95;
+        ctx.fillStyle = d.color;
+        ctx.fillRect(sx - d.size * 0.5, sy - d.size * 0.5, d.size, d.size);
       }
-
-      // Сортировка от дальних точек к ближним
-      projected.sort((a, b) => a.z - b.z);
-
-      // Шаг сетки точек
-      const dotSize = Math.max(1.3, baseScale * 0.007);
-
-      for (let i = 0; i < projected.length; i++) {
-        const p = projected[i];
-
-        if (p.isStem) {
-          ctx.fillStyle = `rgba(50, 110, 45, ${0.85 * p.alpha})`;
-        } else {
-          const l = p.light;
-          // Плавный градиент: в глубине бутона и на свету
-          let r = Math.round(155 + 100 * l);
-          let g = Math.round(14 + 50 * Math.pow(l, 2));
-          let b = Math.round(32 + 45 * l);
-
-          // Золотистое свечение краев лепестков в центре
-          if (p.layerIdx <= 1) {
-            r = Math.min(255, r + Math.round(55 * l));
-            g = Math.min(255, g + Math.round(45 * l));
-          }
-
-          ctx.fillStyle = `rgba(${r}, ${g}, ${b}, ${0.94 * p.alpha})`;
-        }
-
-        ctx.beginPath();
-        ctx.arc(p.sx, p.sy, dotSize, 0, Math.PI * 2);
-        ctx.fill();
-      }
+      ctx.globalAlpha = 1;
 
       requestAnimationFrame(render);
     }
