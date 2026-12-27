@@ -10,7 +10,7 @@
     html, body {
       width: 100%;
       height: 100%;
-      background: radial-gradient(circle at 50% 45%, #240712 0%, #070406 70%);
+      background: radial-gradient(circle at 50% 42%, #2b0714 0%, #070406 72%);
       overflow: hidden;
       display: flex;
       align-items: center;
@@ -19,12 +19,13 @@
     }
     .topbar {
       position: fixed;
-      top: 14px;
-      color: rgba(255, 235, 240, 0.9);
-      font-size: 16px;
-      letter-spacing: 0.4px;
+      top: 16px;
+      color: rgba(255, 238, 243, 0.92);
+      font-size: 17px;
+      letter-spacing: 0.5px;
       z-index: 3;
       pointer-events: none;
+      text-shadow: 0 2px 12px rgba(255, 40, 90, 0.45);
     }
     canvas {
       position: fixed;
@@ -33,31 +34,13 @@
       height: 100%;
       display: block;
     }
-    .err {
-      position: fixed;
-      bottom: 16px;
-      left: 16px;
-      right: 16px;
-      color: #ff9ab0;
-      font-size: 12px;
-      text-align: center;
-      z-index: 4;
-      display: none;
-    }
   </style>
 </head>
 <body>
   <div class="topbar">для тебя!</div>
   <canvas id="rose"></canvas>
-  <div class="err" id="err"></div>
 
   <script>
-    window.addEventListener('error', (e) => {
-      const el = document.getElementById('err');
-      el.style.display = 'block';
-      el.textContent = 'Ошибка: ' + e.message;
-    });
-
     try {
       const tg = window.Telegram && window.Telegram.WebApp;
       if (tg) {
@@ -83,127 +66,177 @@
     resize();
     window.addEventListener('resize', resize);
 
-    // Генерируем облако точек 3D-розы один раз (работает быстро даже на слабых телефонах)
-    const particles = [];
-    const total = 2600;
-    const goldenAngle = Math.PI * (3 - Math.sqrt(5));
+    // Строим розу из лепестков (треугольники/полигоны с освещением)
+    const petals = [];
+    const layers = [
+      { count: 4,  r0: 0.08, r1: 0.24, h0: 0.16, h1: -0.28, curl: 0.95, spread: 0.45, delay: 0.05 },
+      { count: 5,  r0: 0.16, r1: 0.44, h0: 0.22, h1: -0.22, curl: 0.72, spread: 0.72, delay: 0.22 },
+      { count: 6,  r0: 0.30, r1: 0.68, h0: 0.28, h1: -0.10, curl: 0.48, spread: 1.02, delay: 0.40 },
+      { count: 7,  r0: 0.46, r1: 0.94, h0: 0.34, h1: 0.08,  curl: 0.22, spread: 1.28, delay: 0.58 },
+      { count: 8,  r0: 0.62, r1: 1.16, h0: 0.40, h1: 0.28,  curl: -0.08, spread: 1.48, delay: 0.74 }
+    ];
 
-    for (let i = 0; i < total; i++) {
-      const t = i / total;
-      const layer = Math.floor(t * 6); // слои лепестков от центра к краям
-      const theta = i * goldenAngle * 3.1 + layer * 1.1;
-      const rNorm = Math.pow(t, 0.55);
+    const golden = 2.39996323;
+    let pIndex = 0;
 
-      const petalWave = Math.cos(theta * 5 + layer * 0.7) * 0.18 * rNorm;
-      const radius = (0.18 + rNorm * 0.92 + petalWave);
+    layers.forEach((L, li) => {
+      for (let i = 0; i < L.count; i++) {
+        const baseAngle = pIndex * golden + li * 0.55;
+        pIndex++;
+        petals.push({
+          ...L,
+          li,
+          angle: baseAngle,
+          uSegs: 10,
+          vSegs: 7
+        });
+      }
+    });
 
-      const x = Math.cos(theta) * radius;
-      const z = Math.sin(theta) * radius;
-      const cup = Math.pow(rNorm, 1.55) * 0.62 - Math.cos(theta * 5) * 0.11 * rNorm;
-      const y = cup - 0.15;
-
-      particles.push({
-        x, y, z,
-        rNorm,
-        delay: rNorm * 0.65,
-        size: 1.2 + (1 - rNorm) * 1.4 + (i % 3) * 0.45
-      });
+    // Чашелистики (зелёные)
+    const sepals = [];
+    for (let i = 0; i < 5; i++) {
+      sepals.push({ angle: (i / 5) * Math.PI * 2 + 0.3 });
     }
 
-    // Стебель и листья из точек
-    for (let i = 0; i < 360; i++) {
-      const p = i / 360;
-      const y = 0.08 + p * 1.45;
-      const x = Math.sin(p * 4.5) * 0.06 + (Math.random() - 0.5) * 0.025;
-      const z = Math.cos(p * 4.5) * 0.06 + (Math.random() - 0.5) * 0.025;
-      particles.push({ x, y, z, stem: true, delay: 0.25 + p * 0.4, size: 1.6 });
+    function rotY(v, a) {
+      const c = Math.cos(a), s = Math.sin(a);
+      return [v[0] * c + v[2] * s, v[1], -v[0] * s + v[2] * c];
+    }
+    function rotX(v, a) {
+      const c = Math.cos(a), s = Math.sin(a);
+      return [v[0], v[1] * c - v[2] * s, v[1] * s + v[2] * c];
     }
 
-    const startTime = performance.now();
+    function evalPetal(petal, u, v, openT) {
+      // u in [-1, 1] по ширине лепестка, v in [0, 1] от основания к краю
+      const arch = Math.sin(v * Math.PI);
+      const width = (0.28 + 0.72 * arch) * petal.spread * (0.45 + 0.55 * openT);
+      const r = petal.r0 + (petal.r1 - petal.r0) * v * (0.35 + 0.65 * openT);
+      const cupDepth = Math.pow(u, 2) * 0.22 * (1 - v * 0.5);
+      const lipCurl = Math.pow(Math.max(0, v - 0.55) / 0.45, 2) * petal.curl * 0.38 * openT;
 
-    function render(now) {
-      const elapsed = (now - startTime) / 1000;
-      const progress = Math.min(1, elapsed / 2.8);
+      const localX = u * width * 0.55;
+      const localZ = r + cupDepth - lipCurl;
+      const yBase = petal.h0 + (petal.h1 - petal.h0) * v;
+      const localY = yBase - Math.pow(u, 2) * 0.08 * v + lipCurl * 0.45;
+
+      return rotY([localX, localY, localZ], petal.angle);
+    }
+
+    const t0 = performance.now();
+
+    function draw(now) {
+      const t = (now - t0) / 1000;
+      const cx = w * 0.5;
+      const cy = h * 0.48;
+      const scale = Math.min(w, h) * 0.34;
 
       ctx.clearRect(0, 0, w, h);
 
-      // Мягкое свечение за бутоном
-      const cx = w * 0.5;
-      const cy = h * 0.46;
-      const glowR = Math.min(w, h) * 0.36;
-      const grad = ctx.createRadialGradient(cx, cy, 8, cx, cy, glowR);
-      grad.addColorStop(0, `rgba(255, 45, 95, ${0.28 * progress})`);
-      grad.addColorStop(1, 'rgba(7, 4, 6, 0)');
-      ctx.fillStyle = grad;
+      // Мягкое свечение
+      const glow = ctx.createRadialGradient(cx, cy - 10, 10, cx, cy - 10, Math.min(w, h) * 0.42);
+      glow.addColorStop(0, 'rgba(255, 45, 95, 0.24)');
+      glow.addColorStop(1, 'rgba(7, 4, 6, 0)');
+      ctx.fillStyle = glow;
       ctx.fillRect(0, 0, w, h);
 
-      const yaw = elapsed * 0.55;
-      const pitch = -0.52 + Math.sin(elapsed * 0.5) * 0.08;
-      const cosY = Math.cos(yaw), sinY = Math.sin(yaw);
-      const cosX = Math.cos(pitch), sinX = Math.sin(pitch);
+      const yaw = t * 0.48;
+      const pitch = -0.45 + Math.sin(t * 0.4) * 0.06;
 
-      const scale = Math.min(w, h) * 0.34;
-      const projected = [];
+      // Стебель
+      const stemTop = rotX(rotY([0, 0.34, 0], yaw), pitch);
+      const stemBot = rotX(rotY([0.04, 1.85, -0.05], yaw), pitch);
+      const stemGrad = ctx.createLinearGradient(
+        cx + stemTop[0] * scale, cy + stemTop[1] * scale,
+        cx + stemBot[0] * scale, cy + stemBot[1] * scale
+      );
+      stemGrad.addColorStop(0, '#2e8b57');
+      stemGrad.addColorStop(1, '#143d26');
+      ctx.strokeStyle = stemGrad;
+      ctx.lineWidth = Math.max(5, scale * 0.045);
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(cx + stemTop[0] * scale, cy + stemTop[1] * scale);
+      ctx.lineTo(cx + stemBot[0] * scale, cy + stemBot[1] * scale);
+      ctx.stroke();
 
-      for (let i = 0; i < particles.length; i++) {
-        const pt = particles[i];
-        const localP = Math.max(0, Math.min(1, (elapsed - pt.delay * 2.2) / 1.1));
-        if (localP <= 0) continue;
-
-        const ease = 1 - Math.pow(1 - localP, 3);
-        const spread = pt.stem ? 1 : (0.35 + 0.65 * ease);
-
-        let x = pt.x * spread;
-        let y = pt.y * (pt.stem ? ease : spread);
-        let z = pt.z * spread;
-
-        // Поворот вокруг Y
-        const x1 = x * cosY + z * sinY;
-        const z1 = -x * sinY + z * cosY;
-
-        // Наклон вокруг X
-        const y2 = y * cosX - z1 * sinX;
-        const z2 = y * sinX + z1 * cosX;
-
-        const fov = 2.8;
-        const depth = z2 + fov;
-        if (depth <= 0.2) continue;
-        const k = fov / depth;
-
-        projected.push({
-          sx: cx + x1 * scale * k,
-          sy: cy + y2 * scale * k,
-          z: z2,
-          size: pt.size * k * (0.7 + 0.3 * ease),
-          alpha: Math.min(1, ease * 1.15),
-          stem: !!pt.stem,
-          rNorm: pt.rNorm || 0
-        });
-      }
-
-      // Сортировка от дальних точек к ближним
-      projected.sort((a, b) => a.z - b.z);
-
-      for (let i = 0; i < projected.length; i++) {
-        const p = projected[i];
-        if (p.stem) {
-          ctx.fillStyle = `rgba(48, 175, 95, ${0.85 * p.alpha})`;
-        } else {
-          const shade = Math.max(0.25, Math.min(1, 0.55 + p.z * 0.45));
-          const r = Math.round(165 + 90 * shade);
-          const g = Math.round(12 + 35 * (1 - p.rNorm) * shade);
-          const b = Math.round(35 + 45 * shade);
-          ctx.fillStyle = `rgba(${r},${g},${b},${0.92 * p.alpha})`;
-        }
+      // Чашелистики
+      for (const s of sepals) {
+        const p0 = rotX(rotY([0, 0.34, 0.06], s.angle + yaw), pitch);
+        const p1 = rotX(rotY([0.14, 0.56, 0.38], s.angle + yaw), pitch);
+        const p2 = rotX(rotY([-0.14, 0.56, 0.38], s.angle + yaw), pitch);
+        ctx.fillStyle = '#257a4a';
         ctx.beginPath();
-        ctx.arc(p.sx, p.sy, Math.max(0.9, p.size), 0, Math.PI * 2);
+        ctx.moveTo(cx + p0[0] * scale, cy + p0[1] * scale);
+        ctx.lineTo(cx + p1[0] * scale, cy + p1[1] * scale);
+        ctx.lineTo(cx + p2[0] * scale, cy + p2[1] * scale);
+        ctx.closePath();
         ctx.fill();
       }
 
-      requestAnimationFrame(render);
+      // Собираем квады лепестков с z-сортировкой
+      const quads = [];
+      for (const petal of petals) {
+        const localT = Math.max(0, Math.min(1, (t - petal.delay) / 1.4));
+        const openT = 1 - Math.pow(1 - localT, 3);
+        if (openT <= 0.01) continue;
+
+        const grid = [];
+        for (let iv = 0; iv <= petal.vSegs; iv++) {
+          const v = iv / petal.vSegs;
+          const row = [];
+          for (let iu = 0; iu <= petal.uSegs; iu++) {
+            const u = (iu / petal.uSegs) * 2 - 1;
+            const p3 = rotX(rotY(evalPetal(petal, u, v, openT), yaw), pitch);
+            const k = 3.2 / (3.2 + p3[2]);
+            row.push({
+              x: cx + p3[0] * scale * k,
+              y: cy + p3[1] * scale * k,
+              z: p3[2],
+              v
+            });
+          }
+          grid.push(row);
+        }
+
+        for (let iv = 0; iv < petal.vSegs; iv++) {
+          for (let iu = 0; iu < petal.uSegs; iu++) {
+            const a = grid[iv][iu];
+            const b = grid[iv][iu + 1];
+            const c = grid[iv + 1][iu + 1];
+            const d = grid[iv + 1][iu];
+            const zAvg = (a.z + b.z + c.z + d.z) * 0.25;
+            const vAvg = (a.v + b.v + c.v + d.v) * 0.25;
+            quads.push({ a, b, c, d, z: zAvg, v: vAvg, li: petal.li, alpha: openT });
+          }
+        }
+      }
+
+      quads.sort((q1, q2) => q1.z - q2.z);
+
+      for (const q of quads) {
+        const light = Math.max(0.2, Math.min(1, 0.58 + q.z * 0.45 + q.v * 0.15));
+        const r = Math.round(145 + 110 * light);
+        const g = Math.round(10 + 38 * Math.pow(light, 2));
+        const b = Math.round(32 + 52 * light);
+        ctx.fillStyle = `rgba(${r},${g},${b},${0.94 * q.alpha})`;
+        ctx.strokeStyle = `rgba(${Math.min(255, r + 25)},${g},${b},${0.25 * q.alpha})`;
+        ctx.lineWidth = 0.6;
+        ctx.beginPath();
+        ctx.moveTo(q.a.x, q.a.y);
+        ctx.lineTo(q.b.x, q.b.y);
+        ctx.lineTo(q.c.x, q.c.y);
+        ctx.lineTo(q.d.x, q.d.y);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      }
+
+      requestAnimationFrame(draw);
     }
 
-    requestAnimationFrame(render);
+    requestAnimationFrame(draw);
   </script>
 </body>
 </html>
