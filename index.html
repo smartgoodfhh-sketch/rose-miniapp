@@ -1,81 +1,15 @@
-<!doctype html>
-<html lang="ru">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>3D-букет роз</title>
-<style>
-*{box-sizing:border-box}
-body{
- margin:0;height:100vh;display:grid;place-items:center;overflow:hidden;
- background:radial-gradient(circle,#43172f,#090711 75%);
-}
-.bouquet{position:relative;width:360px;height:420px;perspective:900px}
-.rose{
- position:absolute;width:130px;height:180px;
- transform-style:preserve-3d;
- animation:sway 4s ease-in-out infinite;
-}
-.flower{position:absolute;top:0;left:25px;width:80px;height:80px;
- transform-style:preserve-3d}
-.petal{
- position:absolute;left:25px;top:8px;width:35px;height:65px;
- border-radius:70% 35% 65% 35%;
- background:linear-gradient(145deg,#ff6687,#98002f);
- transform-origin:50% 90%;
- transform:rotate(var(--r)) translateY(-14px) rotateX(12deg);
- box-shadow:inset -7px -8px 12px #59001f,0 5px 8px #0008;
- animation:open 2s ease-out both;
- animation-delay:var(--d)
-}
-.center{
- position:absolute;left:32px;top:28px;width:25px;height:25px;
- border-radius:50%;background:#8d0030;z-index:5;
- box-shadow:inset 4px 4px 6px #ff7692
-}
-.stem{
- position:absolute;left:59px;top:62px;width:10px;height:160px;
- border-radius:10px;background:#23703b;transform:rotate(var(--tilt));
-}
-.leaf{
- position:absolute;top:135px;left:15px;width:70px;height:27px;
- border-radius:100% 0 100% 0;background:#258b46;
- transform:rotate(-25deg);box-shadow:inset 8px 4px #62bd68
-}
-.leaf.r{left:62px;transform:scaleX(-1) rotate(-25deg)}
-.wrap{
- position:absolute;left:35px;bottom:0;width:290px;height:145px;
- background:linear-gradient(120deg,#e7b9d0,#9b4e80);
- clip-path:polygon(8% 0,92% 0,100% 100%,0 100%);
- border-radius:8px;box-shadow:0 15px 25px #0008
-}
-@keyframes open{
- from{opacity:0;transform:rotate(var(--r)) scale(.1)}
- to{opacity:1;transform:rotate(var(--r)) translateY(-14px) rotateX(12deg)}
-}
-@keyframes sway{50%{transform:rotateY(8deg) rotateZ(2deg)}}
-</style>
-</head>
-<body>
-<div class="bouquet"><div class="wrap"></div></div>
-
-<script>
-const bouquet=document.querySelector('.bouquet');
-const positions=[
- [105,35,-12,0],[30,85,8,.3],[180,75,12,.6],
- [75,145,-5,.9],[145,135,7,1.2]
-];
-
-positions.forEach((p,n)=>{
- const r=document.createElement('div');
- r.className='rose';
- r.style=`left:${p[0]}px;top:${p[1]}px;--tilt:${p[2]}deg;animation-delay:${p[3]}s`;
- r.innerHTML='<div class="flower"><div class="center"></div>'+
- [0,72,144,216,288].map((x,i)=>
- `<div class="petal" style="--r:${x}deg;--d:${i*.12}s"></div>`).join('')+
- '</div><div class="stem"></div><div class="leaf"></div><div class="leaf r"></div>';
- bouquet.appendChild(r);
-});
-</script>
-</body>
+<html> 
+<head> 
+<meta http-equiv="Content-Type" content="text/html; charset=UTF-8"/> 
+<title>3D Rose(By JS)</title> 
+</head> 
+<body> 
+<canvas id="c"></canvas> 
+<script>var b = document.body; 
+var c = document.getElementsByTagName('canvas')[0]; 
+var a = c.getContext('2d');
+// start of submission // 
+with(m=Math)C=cos,S=sin,P=pow,R=random;c.width=c.height=f=500;h=-250;function p(a,b,c){if(c>60)return[S(a*7)*(13+5/(.2+P(b*4,4)))-S(b)*50,b*f+50,625+C(a*7)*(13+5/(.2+P(b*4,4)))+b*400,a*1-b/2,a];A=a*2-1;B=b*2-1;if(A*A+B*B<1){if(c>37){n=(j=c&1)?6:4;o=.5/(a+.01)+C(b*125)*3-a*300;w=b*h;return[o*C(n)+w*S(n)+j*610-390,o*S(n)-w*C(n)+550-j*350,1180+C(B+A)*99-j*300,.4-a*.1+P(1-B*B,-h*6)*.15-a*b*.4+C(a+b)/5+P(C((o*(a+1)+(B>0?w:-w))/25),30)*.1*(1-B*B),o/1e3+.7-o*w*3e-6]}if(c>32){c=c*1.16-.15;o=a*45-20;w=b*b*h;z=o*S(c)+w*C(c)+620;return[o*C(c)-w*S(c),28+C(B*.5)*99-b*b*b*60-z/2-h,z,(b*b*.3+P((1-(A*A)),7)*.15+.3)*b,b*.7]}o=A*(2-b)*(80-c*2);w=99-C(A)*120-C(b)*(-h-c*4.9)+C(P(1-b,7))*50+c*2;z=o*S(c)+w*C(c)+700;return[o*C(c)-w*S(c),B*99-C(P(b, 7))*50-c/3-z/1.35+450,z,(1-b/1.2)*.9+a*.1, P((1-b),20)/4+.05]}}setInterval('for(i=0;i<1e4;i++)if(s=p(R(),R(),i%46/.74)){z=s[2];x=~~(s[0]*f/z-h);y=~~(s[1]*f/z-h);if(!m[q=y*f+x]|m[q]>z)m[q]=z,a.fillStyle="rgb("+~(s[3]*h)+","+~(s[4]*h)+","+~(s[3]*s[3]*-80)+")",a.fillRect(x,y,1,1)}',0) 
+// end of submission // </script>
+</body> 
 </html>
