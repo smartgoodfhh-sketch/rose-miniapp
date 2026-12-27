@@ -10,7 +10,7 @@
     html, body {
       width: 100%;
       height: 100%;
-      background: radial-gradient(circle at 50% 42%, #2b0714 0%, #070406 72%);
+      background: #070406;
       overflow: hidden;
       display: flex;
       align-items: center;
@@ -19,13 +19,14 @@
     }
     .topbar {
       position: fixed;
-      top: 16px;
-      color: rgba(255, 238, 243, 0.92);
-      font-size: 17px;
-      letter-spacing: 0.5px;
+      top: 14px;
+      width: 100%;
+      text-align: center;
+      color: rgba(255, 232, 238, 0.88);
+      font-size: 16px;
+      letter-spacing: 0.4px;
       z-index: 3;
       pointer-events: none;
-      text-shadow: 0 2px 12px rgba(255, 40, 90, 0.45);
     }
     canvas {
       position: fixed;
@@ -33,6 +34,7 @@
       width: 100%;
       height: 100%;
       display: block;
+      image-rendering: pixelated;
     }
   </style>
 </head>
@@ -54,6 +56,14 @@
     const canvas = document.getElementById('rose');
     const ctx = canvas.getContext('2d');
 
+    // Внутреннее низкое разрешение для честного dot-matrix / пиксельного вида как на видео
+    const COLS = 136;
+    const ROWS = 176;
+    const off = document.createElement('canvas');
+    off.width = COLS;
+    off.height = ROWS;
+    const octx = off.getContext('2d');
+
     let w = 0, h = 0, dpr = 1;
     function resize() {
       dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -66,177 +76,150 @@
     resize();
     window.addEventListener('resize', resize);
 
-    // Строим розу из лепестков (треугольники/полигоны с освещением)
-    const petals = [];
-    const layers = [
-      { count: 4,  r0: 0.08, r1: 0.24, h0: 0.16, h1: -0.28, curl: 0.95, spread: 0.45, delay: 0.05 },
-      { count: 5,  r0: 0.16, r1: 0.44, h0: 0.22, h1: -0.22, curl: 0.72, spread: 0.72, delay: 0.22 },
-      { count: 6,  r0: 0.30, r1: 0.68, h0: 0.28, h1: -0.10, curl: 0.48, spread: 1.02, delay: 0.40 },
-      { count: 7,  r0: 0.46, r1: 0.94, h0: 0.34, h1: 0.08,  curl: 0.22, spread: 1.28, delay: 0.58 },
-      { count: 8,  r0: 0.62, r1: 1.16, h0: 0.40, h1: 0.28,  curl: -0.08, spread: 1.48, delay: 0.74 }
+    // Слои лепестков (как LAYERS в видео: [кол-во лепестков, радиус/размер])
+    const LAYERS = [
+      [3, 0.24],
+      [4, 0.40],
+      [5, 0.56],
+      [6, 0.72],
+      [7, 0.88],
+      [8, 1.04]
     ];
 
-    const golden = 2.39996323;
-    let pIndex = 0;
-
-    layers.forEach((L, li) => {
-      for (let i = 0; i < L.count; i++) {
-        const baseAngle = pIndex * golden + li * 0.55;
-        pIndex++;
-        petals.push({
-          ...L,
-          li,
-          angle: baseAngle,
-          uSegs: 10,
-          vSegs: 7
-        });
-      }
-    });
-
-    // Чашелистики (зелёные)
-    const sepals = [];
-    for (let i = 0; i < 5; i++) {
-      sepals.push({ angle: (i / 5) * Math.PI * 2 + 0.3 });
+    function easeOutCubic(x) {
+      return 1 - Math.pow(1 - x, 3);
     }
 
-    function rotY(v, a) {
-      const c = Math.cos(a), s = Math.sin(a);
-      return [v[0] * c + v[2] * s, v[1], -v[0] * s + v[2] * c];
-    }
-    function rotX(v, a) {
-      const c = Math.cos(a), s = Math.sin(a);
-      return [v[0], v[1] * c - v[2] * s, v[1] * s + v[2] * c];
+    function clamp01(x) {
+      return x < 0 ? 0 : x > 1 ? 1 : x;
     }
 
-    function evalPetal(petal, u, v, openT) {
-      // u in [-1, 1] по ширине лепестка, v in [0, 1] от основания к краю
-      const arch = Math.sin(v * Math.PI);
-      const width = (0.28 + 0.72 * arch) * petal.spread * (0.45 + 0.55 * openT);
-      const r = petal.r0 + (petal.r1 - petal.r0) * v * (0.35 + 0.65 * openT);
-      const cupDepth = Math.pow(u, 2) * 0.22 * (1 - v * 0.5);
-      const lipCurl = Math.pow(Math.max(0, v - 0.55) / 0.45, 2) * petal.curl * 0.38 * openT;
+    function curl(layerIdx, bloom) {
+      return (0.28 + layerIdx * 0.11) * (0.35 + 0.65 * bloom);
+    }
 
-      const localX = u * width * 0.55;
-      const localZ = r + cupDepth - lipCurl;
-      const yBase = petal.h0 + (petal.h1 - petal.h0) * v;
-      const localY = yBase - Math.pow(u, 2) * 0.08 * v + lipCurl * 0.45;
-
-      return rotY([localX, localY, localZ], petal.angle);
+    function shade(nx, ny, nz) {
+      // Направленный свет сверху-слева + rim-подсветка по краям
+      const lx = -0.45, ly = -0.70, lz = 0.55;
+      const len = Math.hypot(lx, ly, lz);
+      const dot = Math.max(0, (nx * lx + ny * ly + nz * lz) / len);
+      const rim = Math.pow(clamp01(1 - Math.abs(nz)), 2.2);
+      return clamp01(0.12 + 0.78 * dot + 0.32 * rim);
     }
 
     const t0 = performance.now();
+    const zbuf = new Float32Array(COLS * ROWS);
+    const lbuf = new Float32Array(COLS * ROWS);
+    const cbuf = new Uint8Array(COLS * ROWS); // 0 = пусто, 1 = лепесток, 2 = сердцевина
 
-    function draw(now) {
+    function render(now) {
       const t = (now - t0) / 1000;
-      const cx = w * 0.5;
-      const cy = h * 0.48;
-      const scale = Math.min(w, h) * 0.34;
+      const bloom = easeOutCubic(clamp01((t - 0.35) / 3.4));
+      const reveal = easeOutCubic(clamp01(t / 2.6));
 
-      ctx.clearRect(0, 0, w, h);
+      zbuf.fill(-1e9);
+      lbuf.fill(0);
+      cbuf.fill(0);
 
-      // Мягкое свечение
-      const glow = ctx.createRadialGradient(cx, cy - 10, 10, cx, cy - 10, Math.min(w, h) * 0.42);
-      glow.addColorStop(0, 'rgba(255, 45, 95, 0.24)');
-      glow.addColorStop(1, 'rgba(7, 4, 6, 0)');
-      ctx.fillStyle = glow;
-      ctx.fillRect(0, 0, w, h);
+      const yaw = Math.sin(t * 0.45) * 0.22;
+      const cosY = Math.cos(yaw), sinY = Math.sin(yaw);
 
-      const yaw = t * 0.48;
-      const pitch = -0.45 + Math.sin(t * 0.4) * 0.06;
+      const cx = COLS * 0.5;
+      const cy = ROWS * 0.52;
+      const baseScale = Math.min(COLS * 0.43, ROWS * 0.34);
 
-      // Стебель
-      const stemTop = rotX(rotY([0, 0.34, 0], yaw), pitch);
-      const stemBot = rotX(rotY([0.04, 1.85, -0.05], yaw), pitch);
-      const stemGrad = ctx.createLinearGradient(
-        cx + stemTop[0] * scale, cy + stemTop[1] * scale,
-        cx + stemBot[0] * scale, cy + stemBot[1] * scale
-      );
-      stemGrad.addColorStop(0, '#2e8b57');
-      stemGrad.addColorStop(1, '#143d26');
-      ctx.strokeStyle = stemGrad;
-      ctx.lineWidth = Math.max(5, scale * 0.045);
-      ctx.lineCap = 'round';
-      ctx.beginPath();
-      ctx.moveTo(cx + stemTop[0] * scale, cy + stemTop[1] * scale);
-      ctx.lineTo(cx + stemBot[0] * scale, cy + stemBot[1] * scale);
-      ctx.stroke();
+      for (let k = 0; k < LAYERS.length; k++) {
+        const [petals, baseR] = LAYERS[k];
+        const layerDelay = k * 0.11;
+        const localBloom = easeOutCubic(clamp01((bloom * 1.35 - layerDelay) / 0.85));
+        if (localBloom <= 0.01) continue;
 
-      // Чашелистики
-      for (const s of sepals) {
-        const p0 = rotX(rotY([0, 0.34, 0.06], s.angle + yaw), pitch);
-        const p1 = rotX(rotY([0.14, 0.56, 0.38], s.angle + yaw), pitch);
-        const p2 = rotX(rotY([-0.14, 0.56, 0.38], s.angle + yaw), pitch);
-        ctx.fillStyle = '#257a4a';
-        ctx.beginPath();
-        ctx.moveTo(cx + p0[0] * scale, cy + p0[1] * scale);
-        ctx.lineTo(cx + p1[0] * scale, cy + p1[1] * scale);
-        ctx.lineTo(cx + p2[0] * scale, cy + p2[1] * scale);
-        ctx.closePath();
-        ctx.fill();
-      }
+        const tilt = 0.35 + k * 0.085 * localBloom;
+        const cAmt = curl(k, localBloom);
 
-      // Собираем квады лепестков с z-сортировкой
-      const quads = [];
-      for (const petal of petals) {
-        const localT = Math.max(0, Math.min(1, (t - petal.delay) / 1.4));
-        const openT = 1 - Math.pow(1 - localT, 3);
-        if (openT <= 0.01) continue;
+        for (let p = 0; p < petals; p++) {
+          const baseAngle = (p / petals) * Math.PI * 2 + k * 0.62 + t * 0.08;
 
-        const grid = [];
-        for (let iv = 0; iv <= petal.vSegs; iv++) {
-          const v = iv / petal.vSegs;
-          const row = [];
-          for (let iu = 0; iu <= petal.uSegs; iu++) {
-            const u = (iu / petal.uSegs) * 2 - 1;
-            const p3 = rotX(rotY(evalPetal(petal, u, v, openT), yaw), pitch);
-            const k = 3.2 / (3.2 + p3[2]);
-            row.push({
-              x: cx + p3[0] * scale * k,
-              y: cy + p3[1] * scale * k,
-              z: p3[2],
-              v
-            });
+          const uSteps = 22;
+          const vSteps = 14;
+
+          for (let iv = 0; iv <= vSteps; iv++) {
+            const v = iv / vSteps; // 0 = центр, 1 = край лепестка
+            const widthEnv = Math.sin(v * Math.PI * 0.88 + 0.12);
+            const r = baseR * (0.14 + 0.86 * v) * (0.45 + 0.55 * localBloom);
+
+            // Загиб края лепестка наружу/вверх
+            const cupZ = Math.pow(v, 1.7) * 0.42 * localBloom - Math.pow(Math.max(0, v - 0.6) / 0.4, 2) * 0.22 * cAmt;
+
+            for (let iu = 0; iu <= uSteps; iu++) {
+              const u = (iu / uSteps) * 2 - 1; // -1..1
+              const swirl = u * 0.58 * (0.4 + 0.6 * v) + v * cAmt * 0.75;
+              const ang = baseAngle + swirl;
+
+              const lx = Math.cos(ang) * r * (0.55 + 0.45 * widthEnv);
+              const ly = Math.sin(ang) * r * (0.55 + 0.45 * widthEnv);
+              const arch = (1 - u * u) * 0.14 * Math.sin(v * Math.PI);
+              const lz = cupZ + arch;
+
+              // Лёгкий наклон бутона как на видео
+              const xRot = lx * cosY + lz * sinY;
+              const zRot = -lx * sinY + lz * cosY;
+              const yTilt = ly * Math.cos(tilt) - zRot * Math.sin(tilt);
+              const zTilt = ly * Math.sin(tilt) + zRot * Math.cos(tilt);
+
+              const depth = zTilt + 2.6;
+              if (depth <= 0.4) continue;
+              const persp = 2.4 / depth;
+
+              const sx = Math.round(cx + xRot * baseScale * persp);
+              const sy = Math.round(cy + yTilt * baseScale * persp);
+
+              if (sx < 0 || sx >= COLS || sy < 0 || sy >= ROWS) continue;
+              const idx = sy * COLS + sx;
+
+              // Нормаль для освещения
+              const nx = Math.cos(ang) * 0.55 + u * 0.35;
+              const ny = Math.sin(ang) * 0.55 - v * 0.25;
+              const nz = Math.max(0.15, 1 - v * 0.65);
+              const nLen = Math.hypot(nx, ny, nz);
+              let light = shade(nx / nLen, ny / nLen, nz / nLen);
+
+              // Тёмные прожилки между лепестками и тёплое свечение в центре
+              const crease = 1 - Math.pow(Math.abs(u), 5) * 0.32;
+              light *= crease;
+
+              if (zTilt > zbuf[idx]) {
+                zbuf[idx] = zTilt;
+                lbuf[idx] = light;
+                const distCenter = Math.hypot(lx, ly);
+                cbuf[idx] = (distCenter < 0.22 && v < 0.55) ? 2 : 1;
+              }
+            }
           }
-          grid.push(row);
         }
+      }
 
-        for (let iv = 0; iv < petal.vSegs; iv++) {
-          for (let iu = 0; iu < petal.uSegs; iu++) {
-            const a = grid[iv][iu];
-            const b = grid[iv][iu + 1];
-            const c = grid[iv + 1][iu + 1];
-            const d = grid[iv + 1][iu];
-            const zAvg = (a.z + b.z + c.z + d.z) * 0.25;
-            const vAvg = (a.v + b.v + c.v + d.v) * 0.25;
-            quads.push({ a, b, c, d, z: zAvg, v: vAvg, li: petal.li, alpha: openT });
+      // Рисуем в offscreen-буфер с сеткой точек (halftone / matrix)
+      const img = octx.createImageData(COLS, ROWS);
+      const d = img.data;
+
+      for (let y = 0; y < ROWS; y++) {
+        for (let x = 0; x < COLS; x++) {
+          const i = y * COLS + x;
+          const kind = cbuf[i];
+          const pIdx = i * 4;
+          if (!kind) {
+            d[pIdx + 3] = 0;
+            continue;
           }
-        }
-      }
 
-      quads.sort((q1, q2) => q1.z - q2.z);
+          const L = lbuf[i];
+          // Лёгкая точечная модуляция (как на видео)
+          const dotMask = ((x + y) % 2 === 0 ? 1.0 : 0.72) * (x % 3 === 0 ? 0.85 : 1.0);
+          const v = clamp01(L * dotMask * reveal);
 
-      for (const q of quads) {
-        const light = Math.max(0.2, Math.min(1, 0.58 + q.z * 0.45 + q.v * 0.15));
-        const r = Math.round(145 + 110 * light);
-        const g = Math.round(10 + 38 * Math.pow(light, 2));
-        const b = Math.round(32 + 52 * light);
-        ctx.fillStyle = `rgba(${r},${g},${b},${0.94 * q.alpha})`;
-        ctx.strokeStyle = `rgba(${Math.min(255, r + 25)},${g},${b},${0.25 * q.alpha})`;
-        ctx.lineWidth = 0.6;
-        ctx.beginPath();
-        ctx.moveTo(q.a.x, q.a.y);
-        ctx.lineTo(q.b.x, q.b.y);
-        ctx.lineTo(q.c.x, q.c.y);
-        ctx.lineTo(q.d.x, q.d.y);
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
-      }
-
-      requestAnimationFrame(draw);
-    }
-
-    requestAnimationFrame(draw);
-  </script>
-</body>
-</html>
+          if (kind === 2) {
+            // Золотисто-розовая сердцевина
+            d[pIdx]     = Math.min(255, Math.round(255 * (0.55 + 0.45 * v)));
+            d[pIdx + 1] = Math.min(255, Math.round(175 * v));
+            d[pIdx + 2] = Math.min(2
