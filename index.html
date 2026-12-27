@@ -1,24 +1,314 @@
-<!--
-Rose 3D
- - three.js OBJLoader demo
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Букет роз</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
 
-Rose 3D Model : archive3d https://archive3d.net/?a=download&id=5daf66f8# : cc0
- - [model changeLog] Remove stems and materials
--->
-<!-- using three.js -->
+  body {
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: radial-gradient(circle at 50% 30%, #3a1c2e 0%, #1a0d17 60%, #0b0509 100%);
+    overflow: hidden;
+    font-family: 'Georgia', serif;
+  }
 
-<main>
+  .scene {
+    position: relative;
+    width: 420px;
+    height: 600px;
+    animation: sway 6s ease-in-out infinite;
+    transform-origin: 50% 100%;
+  }
 
-  <h1></h1>
-  <p></p>
-</main>
-<div id="filter"></div>
-<script async src="https://ga.jspm.io/npm:es-module-shims@1.6.3/dist/es-module-shims.js" crossorigin="anonymous"></script>
-<script type="importmap">
-  {
-    "imports": {      
-      "three": "https://unpkg.com/three@0.150.1/build/three.module.js",
-      "three/addons/": "https://unpkg.com/three@0.150.1/examples/jsm/"
-    }
+  @keyframes sway {
+    0%, 100% { transform: rotate(-1.2deg); }
+    50%      { transform: rotate(1.2deg); }
+  }
+
+  /* ---------- СТЕБЛИ ---------- */
+  .stem {
+    position: absolute;
+    bottom: 120px;
+    left: 50%;
+    width: 7px;
+    height: 330px;
+    background: linear-gradient(90deg, #1d5a2a, #2f8f45, #1d5a2a);
+    border-radius: 4px;
+    transform-origin: bottom center;
+  }
+  .s1 { transform: translateX(-50%) rotate(-24deg); height: 320px; }
+  .s2 { transform: translateX(-50%) rotate(-8deg);  height: 370px; }
+  .s3 { transform: translateX(-50%) rotate(10deg);  height: 355px; }
+  .s4 { transform: translateX(-50%) rotate(26deg);  height: 315px; }
+  .s5 { transform: translateX(-50%) rotate(0deg);   height: 390px; }
+
+  /* ---------- РОЗА ---------- */
+  .rose {
+    position: absolute;
+    width: 110px;
+    height: 110px;
+    transform: translate(-50%, -50%);
+    filter: drop-shadow(0 8px 12px rgba(0,0,0,.55));
+  }
+
+  .rose .petal {
+    position: absolute;
+    top: 50%; left: 50%;
+    border-radius: 50% 50% 48% 48% / 60% 60% 40% 40%;
+    transform-origin: center;
+  }
+
+  /* внешние лепестки */
+  .rose .p-out {
+    width: 100px; height: 90px;
+    margin: -45px 0 0 -50px;
+    background: radial-gradient(circle at 50% 30%, var(--c3), var(--c2) 60%, var(--c1));
+    box-shadow: inset 0 -6px 12px rgba(0,0,0,.35);
+  }
+  .rose .p-out:nth-child(1) { transform: rotate(0deg)   translateY(-4px); }
+  .rose .p-out:nth-child(2) { transform: rotate(72deg)  translateY(-4px); }
+  .rose .p-out:nth-child(3) { transform: rotate(144deg) translateY(-4px); }
+  .rose .p-out:nth-child(4) { transform: rotate(216deg) translateY(-4px); }
+  .rose .p-out:nth-child(5) { transform: rotate(288deg) translateY(-4px); }
+
+  /* средние лепестки */
+  .rose .p-mid {
+    width: 70px; height: 64px;
+    margin: -32px 0 0 -35px;
+    background: radial-gradient(circle at 50% 30%, var(--c3), var(--c2) 55%, var(--c1));
+    box-shadow: inset 0 -5px 10px rgba(0,0,0,.4);
+  }
+  .rose .p-mid:nth-child(6)  { transform: rotate(36deg)  translateY(-3px); }
+  .rose .p-mid:nth-child(7)  { transform: rotate(108deg) translateY(-3px); }
+  .rose .p-mid:nth-child(8)  { transform: rotate(180deg) translateY(-3px); }
+  .rose .p-mid:nth-child(9)  { transform: rotate(252deg) translateY(-3px); }
+  .rose .p-mid:nth-child(10) { transform: rotate(324deg) translateY(-3px); }
+
+  /* внутренние лепестки */
+  .rose .p-in {
+    width: 40px; height: 38px;
+    margin: -19px 0 0 -20px;
+    background: radial-gradient(circle at 50% 30%, var(--c2), var(--c1) 70%, var(--c0));
+    box-shadow: inset 0 -4px 8px rgba(0,0,0,.5);
+  }
+  .rose .p-in:nth-child(11) { transform: rotate(0deg)   translateY(-2px); }
+  .rose .p-in:nth-child(12) { transform: rotate(120deg) translateY(-2px); }
+  .rose .p-in:nth-child(13) { transform: rotate(240deg) translateY(-2px); }
+
+  /* сердцевина (бутон) */
+  .rose .core {
+    position: absolute;
+    top: 50%; left: 50%;
+    width: 18px; height: 18px;
+    margin: -9px 0 0 -9px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, var(--c2), var(--c0));
+    box-shadow: inset 0 0 6px rgba(0,0,0,.6);
+  }
+
+  /* цвета роз */
+  .red   { --c0:#4a0010; --c1:#8b0a1f; --c2:#c4122f; --c3:#ff4d6a; }
+  .pink  { --c0:#7a1038; --c1:#c2185b; --c2:#ec407a; --c3:#ffa0c0; }
+  .coral { --c0:#7a1f10; --c1:#d84315; --c2:#ff7043; --c3:#ffb199; }
+
+  /* позиции роз */
+  .r1 { top: 210px; left: 105px; width: 105px; height: 105px; }
+  .r2 { top: 130px; left: 170px; width: 115px; height: 115px; }
+  .r3 { top: 120px; left: 255px; width: 105px; height: 105px; }
+  .r4 { top: 200px; left: 320px; width: 100px; height: 100px; }
+  .r5 { top: 55px;  left: 210px; width: 120px; height: 120px; }
+
+  .rose { animation: bloom 5s ease-in-out infinite; }
+  .r2 { animation-delay: .6s; }
+  .r3 { animation-delay: 1.2s; }
+  .r4 { animation-delay: 1.8s; }
+  .r5 { animation-delay: 2.4s; }
+
+  @keyframes bloom {
+    0%, 100% { transform: translate(-50%, -50%) scale(1); }
+    50%      { transform: translate(-50%, -50%) scale(1.05); }
+  }
+
+  /* ---------- ЛИСТЬЯ ---------- */
+  .leaf {
+    position: absolute;
+    width: 70px; height: 34px;
+    background: linear-gradient(135deg, #3fae5a, #17602b);
+    border-radius: 0 100% 0 100%;
+    box-shadow: inset -3px -3px 8px rgba(0,0,0,.35);
+  }
+  .l1 { top: 300px; left: 90px;  transform: rotate(-150deg); }
+  .l2 { top: 330px; left: 285px; transform: rotate(-30deg) scaleX(-1); }
+  .l3 { top: 270px; left: 330px; transform: rotate(-10deg) scaleX(-1); width: 60px; }
+  .l4 { top: 275px; left: 55px;  transform: rotate(170deg); width: 60px; }
+  .l5 { top: 230px; left: 195px; transform: rotate(-80deg); width: 55px; }
+
+  /* ---------- ОБЁРТКА ---------- */
+  .wrap {
+    position: absolute;
+    bottom: 40px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 260px;
+    height: 230px;
+    background: linear-gradient(160deg, #f6e7d0 0%, #e8cfa6 50%, #cfae7a 100%);
+    clip-path: polygon(0 0, 100% 0, 78% 100%, 22% 100%);
+    box-shadow: 0 20px 30px rgba(0,0,0,.5);
+  }
+  .wrap::before {
+    content: "";
+    position: absolute; inset: 0;
+    background:
+      repeating-linear-gradient(105deg, rgba(255,255,255,.18) 0 6px, transparent 6px 18px);
+  }
+  .wrap-front {
+    position: absolute;
+    bottom: 40px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 260px;
+    height: 150px;
+    background: linear-gradient(160deg, #ffd9e4 0%, #f3a6bf 60%, #d9708f 100%);
+    clip-path: polygon(0 0, 50% 18%, 100% 0, 78% 100%, 22% 100%);
+    z-index: 5;
+  }
+
+  /* лента */
+  .ribbon {
+    position: absolute;
+    bottom: 100px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 150px; height: 16px;
+    background: linear-gradient(180deg, #ffd76a, #c99a2e);
+    border-radius: 8px;
+    z-index: 6;
+    box-shadow: 0 3px 6px rgba(0,0,0,.4);
+  }
+  .bow::before, .bow::after {
+    content: "";
+    position: absolute;
+    bottom: 94px;
+    width: 55px; height: 36px;
+    background: linear-gradient(135deg, #ffe08a, #c99a2e);
+    border-radius: 50% 50% 50% 0;
+    z-index: 6;
+    box-shadow: inset -4px -4px 8px rgba(0,0,0,.25);
+  }
+  .bow::before { left: calc(50% - 60px); transform: rotate(-20deg); }
+  .bow::after  { left: calc(50% + 5px);  transform: rotate(20deg) scaleX(-1); }
+  .bow { position: absolute; inset: 0; z-index: 6; }
+
+  /* ---------- ПАДАЮЩИЕ ЛЕПЕСТКИ ---------- */
+  .fall {
+    position: fixed;
+    top: -40px;
+    width: 14px; height: 18px;
+    background: radial-gradient(circle at 30% 30%, #ff6b88, #a0102a);
+    border-radius: 50% 0 50% 50%;
+    opacity: .85;
+    animation: fall linear infinite;
+    pointer-events: none;
+  }
+  @keyframes fall {
+    0%   { transform: translateY(0) rotate(0deg) translateX(0); }
+    50%  { transform: translateY(50vh) rotate(180deg) translateX(40px); }
+    100% { transform: translateY(110vh) rotate(360deg) translateX(-20px); }
+  }
+
+  /* подпись */
+  .caption {
+    position: fixed;
+    bottom: 24px;
+    width: 100%;
+    text-align: center;
+    color: #f7c6d4;
+    font-size: 22px;
+    letter-spacing: 3px;
+    text-shadow: 0 0 14px rgba(255,100,140,.6);
+  }
+</style>
+</head>
+<body>
+
+<div class="scene">
+
+  <!-- стебли -->
+  <div class="stem s1"></div>
+  <div class="stem s2"></div>
+  <div class="stem s3"></div>
+  <div class="stem s4"></div>
+  <div class="stem s5"></div>
+
+  <!-- листья -->
+  <div class="leaf l1"></div>
+  <div class="leaf l2"></div>
+  <div class="leaf l3"></div>
+  <div class="leaf l4"></div>
+  <div class="leaf l5"></div>
+
+  <!-- розы -->
+  <div class="rose red r1">
+    <div class="petal p-out"></div><div class="petal p-out"></div><div class="petal p-out"></div><div class="petal p-out"></div><div class="petal p-out"></div>
+    <div class="petal p-mid"></div><div class="petal p-mid"></div><div class="petal p-mid"></div><div class="petal p-mid"></div><div class="petal p-mid"></div>
+    <div class="petal p-in"></div><div class="petal p-in"></div><div class="petal p-in"></div>
+    <div class="core"></div>
+  </div>
+
+  <div class="rose pink r2">
+    <div class="petal p-out"></div><div class="petal p-out"></div><div class="petal p-out"></div><div class="petal p-out"></div><div class="petal p-out"></div>
+    <div class="petal p-mid"></div><div class="petal p-mid"></div><div class="petal p-mid"></div><div class="petal p-mid"></div><div class="petal p-mid"></div>
+    <div class="petal p-in"></div><div class="petal p-in"></div><div class="petal p-in"></div>
+    <div class="core"></div>
+  </div>
+
+  <div class="rose red r3">
+    <div class="petal p-out"></div><div class="petal p-out"></div><div class="petal p-out"></div><div class="petal p-out"></div><div class="petal p-out"></div>
+    <div class="petal p-mid"></div><div class="petal p-mid"></div><div class="petal p-mid"></div><div class="petal p-mid"></div><div class="petal p-mid"></div>
+    <div class="petal p-in"></div><div class="petal p-in"></div><div class="petal p-in"></div>
+    <div class="core"></div>
+  </div>
+
+  <div class="rose coral r4">
+    <div class="petal p-out"></div><div class="petal p-out"></div><div class="petal p-out"></div><div class="petal p-out"></div><div class="petal p-out"></div>
+    <div class="petal p-mid"></div><div class="petal p-mid"></div><div class="petal p-mid"></div><div class="petal p-mid"></div><div class="petal p-mid"></div>
+    <div class="petal p-in"></div><div class="petal p-in"></div><div class="petal p-in"></div>
+    <div class="core"></div>
+  </div>
+
+  <div class="rose pink r5">
+    <div class="petal p-out"></div><div class="petal p-out"></div><div class="petal p-out"></div><div class="petal p-out"></div><div class="petal p-out"></div>
+    <div class="petal p-mid"></div><div class="petal p-mid"></div><div class="petal p-mid"></div><div class="petal p-mid"></div><div class="petal p-mid"></div>
+    <div class="petal p-in"></div><div class="petal p-in"></div><div class="petal p-in"></div>
+    <div class="core"></div>
+  </div>
+
+  <!-- обёртка -->
+  <div class="wrap"></div>
+  <div class="wrap-front"></div>
+  <div class="ribbon"></div>
+  <div class="bow"></div>
+</div>
+
+<div class="caption">❀ Для тебя ❀</div>
+
+<script>
+  // падающие лепестки
+  for (let i = 0; i < 18; i++) {
+    const p = document.createElement('div');
+    p.className = 'fall';
+    p.style.left = Math.random() * 100 + 'vw';
+    p.style.animationDuration = (6 + Math.random() * 8) + 's';
+    p.style.animationDelay = (-Math.random() * 10) + 's';
+    p.style.transform = 'scale(' + (0.6 + Math.random() * 0.9) + ')';
+    document.body.appendChild(p);
   }
 </script>
+
+</body>
+</html>
