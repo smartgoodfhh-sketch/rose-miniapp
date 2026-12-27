@@ -1,167 +1,75 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="ru">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>для тебя!</title>
-  <script src="https://telegram.org/js/telegram-web-app.js"></script>
-  <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    html, body {
-      width: 100%;
-      height: 100%;
-      background: #070406;
-      overflow: hidden;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    }
-    .topbar {
-      position: fixed;
-      top: 20px;
-      width: 100%;
-      text-align: center;
-      color: rgba(255, 226, 233, 0.92);
-      font-size: 18px;
-      letter-spacing: 0.6px;
-      z-index: 5;
-      pointer-events: none;
-      text-shadow: 0 0 12px rgba(235, 35, 75, 0.45);
-    }
-    canvas {
-      position: fixed;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      display: block;
-    }
-  </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Распускающаяся 3D-роза</title>
+<style>
+*{box-sizing:border-box}body{
+  margin:0;height:100vh;display:grid;place-items:center;
+  background:radial-gradient(circle at 50% 35%,#35152b,#090712 70%);
+  overflow:hidden
+}
+.rose{
+  position:relative;width:260px;height:260px;
+  transform-style:preserve-3d;perspective:800px;
+  animation:float 4s ease-in-out infinite
+}
+.petal{
+  --r:0deg;--s:1;--z:0px;
+  position:absolute;left:50%;top:50%;
+  width:58px;height:105px;
+  margin:-90px 0 0 -29px;
+  border-radius:70% 35% 65% 35%;
+  background:linear-gradient(145deg,#ff547c,#a50038 75%);
+  transform-origin:50% 90%;
+  transform:rotate(var(--r)) translateY(var(--z)) scale(.15) rotateX(65deg);
+  opacity:0;
+  box-shadow:inset -8px -10px 15px #650022,
+             4px 8px 12px #0008;
+  animation:bloom 2.8s cubic-bezier(.2,.8,.2,1) forwards;
+  animation-delay:var(--d)
+}
+.petal:after{
+  content:"";position:absolute;inset:8px 13px 28px;
+  border-left:2px solid #ff94a9;opacity:.45;
+  border-radius:50%
+}
+@keyframes bloom{
+  0%{opacity:0;transform:rotate(var(--r)) translateY(0) scale(.1) rotateX(80deg)}
+  45%{opacity:1}
+  100%{opacity:1;transform:rotate(var(--r)) translateY(var(--z))
+    scale(var(--s)) rotateX(8deg)}
+}
+@keyframes float{50%{transform:translateY(-8px) rotateY(8deg)}}
+.leaf{
+  position:absolute;width:90px;height:35px;background:#176b3a;
+  border-radius:100% 0 100% 0;top:205px;left:30px;
+  transform:rotate(-25deg);box-shadow:inset 8px 5px #42a85c
+}
+.leaf:nth-child(2){left:145px;top:190px;transform:scaleX(-1) rotate(-25deg)}
+.stem{
+  position:absolute;width:13px;height:95px;background:#246b36;
+  left:124px;top:180px;border-radius:10px;z-index:-1
+}
+</style>
 </head>
 <body>
-  <div class="topbar">для тебя!</div>
-  <canvas id="rose"></canvas>
+<div class="rose">
+  <div class="stem"></div>
+  <div class="leaf"></div><div class="leaf"></div>
 
-  <script>
-    try {
-      const tg = window.Telegram && window.Telegram.WebApp;
-      if (tg) {
-        tg.ready();
-        tg.expand();
-        if (tg.setHeaderColor) tg.setHeaderColor('#070406');
-        if (tg.setBackgroundColor) tg.setBackgroundColor('#070406');
-      }
-    } catch (_) {}
+  <div class="petal" style="--r:0deg;--s:1.3;--z:-15px;--d:.1s"></div>
+  <div class="petal" style="--r:72deg;--s:1.25;--z:-12px;--d:.25s"></div>
+  <div class="petal" style="--r:144deg;--s:1.25;--z:-12px;--d:.4s"></div>
+  <div class="petal" style="--r:216deg;--s:1.25;--z:-12px;--d:.55s"></div>
+  <div class="petal" style="--r:288deg;--s:1.25;--z:-12px;--d:.7s"></div>
 
-    const canvas = document.getElementById('rose');
-    const ctx = canvas.getContext('2d', { alpha: false });
-
-    let w = 360, h = 640, dpr = 1;
-    function resize() {
-      dpr = Math.min(window.devicePixelRatio || 1, 1.5);
-      w = window.innerWidth || 360;
-      h = window.innerHeight || 640;
-      canvas.width = Math.max(1, Math.floor(w * dpr));
-      canvas.height = Math.max(1, Math.floor(h * dpr));
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    }
-    resize();
-    window.addEventListener('resize', resize);
-
-    // Компактный предрасчёт (без тяжёлых циклов и сортировок в кадре)
-    const dots = [];
-    const golden = Math.PI * (3 - Math.sqrt(5));
-    const total = 1550;
-
-    for (let i = 0; i < total; i++) {
-      const t = i / total;
-      const r = Math.sqrt(t);
-      const angle = i * golden * 1.45;
-      const petals = 5;
-      const wave = 1 + 0.16 * Math.cos(angle * petals + r * 5.2);
-      const rad = r * wave;
-
-      const x = Math.cos(angle) * rad;
-      const y = Math.sin(angle) * rad * 0.88;
-      const z = Math.sin(r * Math.PI * 0.85) * 0.25 + 0.08 * Math.cos(angle * petals) * r;
-      const light = Math.max(0.25, Math.min(1, 0.55 + z * 1.1 - r * 0.18));
-
-      const red = Math.round(160 + 95 * light);
-      const green = Math.round((r < 0.26 ? 78 : 16) * light);
-      const blue = Math.round(32 + 48 * light);
-
-      dots.push({
-        x, y, z,
-        delay: r * 1.35,
-        size: r < 0.25 ? 2.1 : 1.75,
-        color: `rgb(${red},${green},${blue})`
-      });
-    }
-
-    // Небольшой стебель снизу
-    for (let i = 0; i < 48; i++) {
-      const p = i / 48;
-      dots.push({
-        x: -0.14 + Math.sin(p * 2.2) * 0.03,
-        y: 0.92 + p * 0.26,
-        z: -0.05,
-        delay: 0.9 + p * 0.4,
-        size: 1.9,
-        color: 'rgb(52,126,64)'
-      });
-    }
-
-    const t0 = performance.now();
-    let lastFrame = 0;
-
-    function render(now) {
-      // Ограничиваем до ~30-45 FPS, чтобы не греть телефон
-      if (now - lastFrame < 22) {
-        requestAnimationFrame(render);
-        return;
-      }
-      lastFrame = now;
-
-      const elapsed = (now - t0) / 1000;
-      const bloom = Math.min(1, elapsed / 2.2);
-
-      ctx.fillStyle = '#070406';
-      ctx.fillRect(0, 0, w, h);
-
-      const cx = w * 0.5;
-      const cy = h * 0.52;
-      const scale = Math.min(w, h) * 0.37;
-
-      const glowR = scale * 1.25;
-      const grad = ctx.createRadialGradient(cx, cy, 8, cx, cy, glowR);
-      grad.addColorStop(0, `rgba(220, 30, 68, ${0.22 * bloom})`);
-      grad.addColorStop(1, 'rgba(7, 4, 6, 0)');
-      ctx.fillStyle = grad;
-      ctx.fillRect(0, 0, w, h);
-
-      const sway = Math.sin(elapsed * 0.6) * 0.06;
-      const cosA = Math.cos(sway);
-      const sinA = Math.sin(sway);
-
-      for (let i = 0; i < dots.length; i++) {
-        const d = dots[i];
-        const k = Math.max(0, Math.min(1, (elapsed - d.delay) / 0.75));
-        if (k <= 0) continue;
-
-        const ease = 1 - Math.pow(1 - k, 2);
-        const rx = d.x * cosA - d.y * sinA;
-        const ry = d.x * sinA + d.y * cosA;
-
-        const sx = cx + rx * scale * (0.75 + 0.25 * ease);
-        const sy = cy + (ry - d.z * 0.35) * scale * (0.75 + 0.25 * ease);
-
-        ctx.globalAlpha = ease * 0.95;
-        ctx.fillStyle = d.color;
-        ctx.fillRect(sx - d.size * 0.5, sy - d.size * 0.5, d.size, d.size);
-      }
-      ctx.globalAlpha = 1;
-
-      requestAnimationFrame(render);
-    }
-
-    requestAnimationFrame(render);
-  </script>
+  <div class="petal" style="--r:35deg;--s:1;--z:18px;--d:.9s"></div>
+  <div class="petal" style="--r:107deg;--s:1;--z:18px;--d:1s"></div>
+  <div class="petal" style="--r:179deg;--s:1;--z:18px;--d:1.1s"></div>
+  <div class="petal" style="--r:251deg;--s:1;--z:18px;--d:1.2s"></div>
+  <div class="petal" style="--r:323deg;--s:1;--z:18px;--d:1.3s"></div>
+</div>
 </body>
 </html>
